@@ -61,3 +61,9 @@ variable "github_service_sub_prefixes" {
     "repo:Software-Architecture-Group-7-FIAP@279547328/execution-service@1483781411",
   ]
 }
+
+variable "private_subnet_cidrs" {
+  description = "Subnets privadas (sem rota para a internet) para bancos gerenciados. O Aurora exige 2 AZs."
+  type        = list(string)
+  default     = ["10.90.11.0/24", "10.90.12.0/24"]
+}
