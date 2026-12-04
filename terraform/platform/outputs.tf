@@ -17,3 +17,8 @@ output "github_platform_role_arn" {
   description = "Role assumida pelo workflow platform.yml (ligar/desligar a EC2)."
   value       = aws_iam_role.github_platform.arn
 }
+
+output "github_deploy_role_arn" {
+  description = "Role assumida pelo job deploy dos servicos (le o kubeconfig)."
+  value       = aws_iam_role.github_deploy.arn
+}

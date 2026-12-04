@@ -51,3 +51,13 @@ variable "github_platform_sub_prefix" {
   type        = string
   default     = "repo:Software-Architecture-Group-7-FIAP@279547328/k8s-infra@1431503198"
 }
+
+variable "github_service_sub_prefixes" {
+  description = "Prefixos do claim sub (formato imutavel) dos repos de servico que fazem deploy no k3s."
+  type        = list(string)
+  default = [
+    "repo:Software-Architecture-Group-7-FIAP@279547328/os-service@1483781259",
+    "repo:Software-Architecture-Group-7-FIAP@279547328/billing-service@1483781327",
+    "repo:Software-Architecture-Group-7-FIAP@279547328/execution-service@1483781411",
+  ]
+}
