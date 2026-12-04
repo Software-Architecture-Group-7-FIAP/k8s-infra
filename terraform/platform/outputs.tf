@@ -12,3 +12,8 @@ output "kubeconfig_parameter" {
   description = "Parametro SSM (SecureString) com o kubeconfig apontando para o IP publico."
   value       = local.kubeconfig_parameter
 }
+
+output "github_platform_role_arn" {
+  description = "Role assumida pelo workflow platform.yml (ligar/desligar a EC2)."
+  value       = aws_iam_role.github_platform.arn
+}

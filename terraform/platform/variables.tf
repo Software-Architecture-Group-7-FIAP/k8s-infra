@@ -45,3 +45,9 @@ variable "k8s_api_allowed_cidrs" {
   type        = list(string)
   default     = ["0.0.0.0/0"]
 }
+
+variable "github_org" {
+  description = "Organizacao do GitHub dona dos repositorios que assumem roles via OIDC."
+  type        = string
+  default     = "Software-Architecture-Group-7-FIAP"
+}

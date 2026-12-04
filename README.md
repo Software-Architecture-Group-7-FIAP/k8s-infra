@@ -14,6 +14,7 @@ Plataforma Kubernetes do sistema da oficina mecânica (Tech Challenge SOAT, Fase
 | Elastic IP | IP fixo: sobrevive a stop/start e entra no certificado da API (`--tls-san`). |
 | Security group | 80/443 (Traefik) e 6443 (API do k3s, exige certificado de cliente). **Sem porta 22.** |
 | IAM | Role da EC2 com `AmazonSSMManagedInstanceCore` (shell pelo Session Manager) e permissão para gravar só o próprio kubeconfig no SSM. |
+| Role `auto-shop-github-platform` | Assumida via OIDC pelo workflow `platform` (só da `main` deste repo): liga/desliga só esta EC2 e lê o kubeconfig. O provider OIDC do GitHub já existia na conta e é só referenciado. |
 | SSM `/auto-shop/k3s/kubeconfig` | Kubeconfig (SecureString) apontando para o IP público, gravado pela EC2 na primeira inicialização. |
 
 O state fica no bucket `auto-shop-tfstate-035611741563-use1` (chave `k8s-infra/fase4/platform.tfstate`, lock nativo do S3).
@@ -38,6 +39,14 @@ kubectl --kubeconfig ~/.kube/auto-shop-aws.yaml get nodes
 
 Shell na EC2 (sem SSH): `aws ssm start-session --target <instance_id>` ou pelo console (EC2 > Connect > Session Manager).
 
+## Ligar e desligar
+
+Workflow `platform` (Actions > platform > Run workflow):
+
+- `up`: liga a EC2 e espera o nó do k3s ficar `Ready` (lendo o kubeconfig do SSM).
+- `down`: desliga a EC2.
+- Agendado todo dia às 02:00 UTC (23h em Brasília) com `down`, para a plataforma não ficar ligada esquecida.
+
 ## Custo
 
 A plataforma fica **desligada por padrão**. Com a EC2 parada, sobram o disco (~US$ 1,60/mês) e o Elastic IP (~US$ 3,60/mês). Ligada, a `t3a.medium` custa ~US$ 0,038/hora.
@@ -49,7 +58,3 @@ Regra de dimensionamento: começar na menor máquina viável e subir um degrau s
 - **API do k3s aberta (6443) para a internet:** o deploy por push sai dos runners do GitHub, que não têm IP fixo. O acesso exige certificado de cliente. Restringir está no backlog.
 - **`ami` e `user_data` ignorados em mudanças:** uma AMI nova não pode recriar o cluster sem decisão explícita.
 - **Nó único:** sem alta disponibilidade, por custo. O HPA escala pods dentro do nó.
-
-## Próximos passos
-
-Workflows `platform-up` / `platform-down` (ligar e desligar a EC2) e roles OIDC para o GitHub.
