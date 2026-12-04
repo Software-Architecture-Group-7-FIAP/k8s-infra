@@ -8,7 +8,7 @@ Plataforma Kubernetes do sistema da oficina mecânica (Tech Challenge SOAT, Fase
 
 | Recurso | Detalhe |
 |---|---|
-| VPC `10.90.0.0/16` | 1 subnet pública + Internet Gateway. **Sem NAT Gateway** (a EC2 sai pela internet com o próprio IP). |
+| VPC `10.90.0.0/16` | 1 subnet pública + Internet Gateway. **Sem NAT Gateway** (a EC2 sai pela internet com o próprio IP). 2 subnets privadas (2 AZs, sem rota para a internet) para bancos gerenciados. |
 | EC2 `t3a.medium` | Amazon Linux 2023, disco gp3 de 20 GB criptografado, IMDSv2 obrigatório. |
 | k3s `v1.35.5+k3s1` | Servidor único, com Traefik (ingress) e metrics-server (HPA). Mesma versão do cluster local (k3d). |
 | Elastic IP | IP fixo: sobrevive a stop/start e entra no certificado da API (`--tls-san`). |
@@ -17,6 +17,18 @@ Plataforma Kubernetes do sistema da oficina mecânica (Tech Challenge SOAT, Fase
 | Role `auto-shop-github-platform` | Assumida via OIDC pelo workflow `platform` (só da `main` deste repo): liga/desliga só esta EC2 e lê o kubeconfig. O provider OIDC do GitHub já existia na conta e é só referenciado. |
 | Role `auto-shop-github-deploy` | Assumida via OIDC pelo job `deploy` dos 3 serviços, só nos environments `hml`/`prod`. Só lê o kubeconfig. |
 | SSM `/auto-shop/k3s/kubeconfig` | Kubeconfig (SecureString) apontando para o IP público, gravado pela EC2 na primeira inicialização. |
+
+## Contrato com os serviços (SSM)
+
+Os repos de serviço leem estes parâmetros no próprio Terraform, sem acessar o state daqui:
+
+| Parâmetro | Uso |
+|---|---|
+| `/auto-shop/platform/vpc-id` | VPC dos recursos do serviço |
+| `/auto-shop/platform/private-subnet-ids` | DB subnet group (Aurora) |
+| `/auto-shop/platform/node-security-group-id` | Origem liberada no SG do banco |
+| `/auto-shop/platform/node-role-name` | Role da EC2: cada serviço anexa a policy dos próprios recursos (DynamoDB, SQS, SNS). Os pods usam essa role pelo IMDS. |
+| `/auto-shop/platform/public-ip` | IP público (ingress) |
 
 O state fica no bucket `auto-shop-tfstate-035611741563-use1` (chave `k8s-infra/fase4/platform.tfstate`, lock nativo do S3).
 
