@@ -1,0 +1,82 @@
+name: platform
+
+# Liga ou desliga a EC2 do k3s. Plataforma desligada por padrao (custo):
+# ligar a mao quando for usar; o agendamento desliga todo dia a noite.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "up liga a EC2 e espera o k3s; down desliga"
+        required: true
+        type: choice
+        options: [up, down]
+  schedule:
+    - cron: "0 2 * * *" # 23h em Brasilia: desliga se alguem esqueceu ligada
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: platform
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  ROLE_ARN: arn:aws:iam::035611741563:role/auto-shop-github-platform
+  INSTANCE_NAME: auto-shop-k3s
+  KUBECONFIG_PARAMETER: /auto-shop/k3s/kubeconfig
+
+jobs:
+  platform:
+    name: ${{ github.event.inputs.action || 'down' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ACTION: ${{ github.event.inputs.action || 'down' }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Localizar a EC2
+        run: |
+          id=$(aws ec2 describe-instances \
+            --filters "Name=tag:Name,Values=$INSTANCE_NAME" "Name=instance-state-name,Values=pending,running,stopping,stopped" \
+            --query 'Reservations[0].Instances[0].InstanceId' --output text)
+          if [ -z "$id" ] || [ "$id" = "None" ]; then echo "::error::EC2 $INSTANCE_NAME nao encontrada"; exit 1; fi
+          echo "INSTANCE_ID=$id" >> "$GITHUB_ENV"
+
+      - name: Desligar
+        if: env.ACTION == 'down'
+        run: |
+          aws ec2 stop-instances --instance-ids "$INSTANCE_ID" >/dev/null
+          aws ec2 wait instance-stopped --instance-ids "$INSTANCE_ID"
+          echo "EC2 $INSTANCE_ID parada" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Ligar
+        if: env.ACTION == 'up'
+        run: |
+          aws ec2 start-instances --instance-ids "$INSTANCE_ID" >/dev/null
+          aws ec2 wait instance-running --instance-ids "$INSTANCE_ID"
+
+      - name: Esperar o k3s
+        if: env.ACTION == 'up'
+        run: |
+          kc="$RUNNER_TEMP/kubeconfig"
+          aws ssm get-parameter --name "$KUBECONFIG_PARAMETER" --with-decryption \
+            --query Parameter.Value --output text > "$kc"
+          chmod 600 "$kc"
+          for _ in $(seq 1 30); do
+            if kubectl --kubeconfig "$kc" wait --for=condition=Ready node --all --timeout=10s 2>/dev/null; then
+              kubectl --kubeconfig "$kc" get nodes -o wide
+              echo "k3s pronto" >> "$GITHUB_STEP_SUMMARY"
+              rm -f "$kc"
+              exit 0
+            fi
+            sleep 10
+          done
+          rm -f "$kc"
+          echo "::error::k3s nao ficou pronto em 5 minutos"
+          exit 1
