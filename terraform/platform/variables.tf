@@ -1,0 +1,47 @@
+variable "region" {
+  description = "Regiao AWS."
+  type        = string
+  default     = "us-east-1"
+}
+
+variable "name" {
+  description = "Prefixo dos recursos."
+  type        = string
+  default     = "auto-shop"
+}
+
+variable "instance_type" {
+  description = "Tipo da EC2 do k3s. Comecar no menor viavel e subir so se os pods nao couberem."
+  type        = string
+  default     = "t3a.medium"
+}
+
+variable "root_volume_gb" {
+  description = "Tamanho do disco gp3 da EC2 (imagens, containerd, logs)."
+  type        = number
+  default     = 20
+}
+
+variable "k3s_version" {
+  description = "Versao do k3s. Mesma do cluster local (k3d) para paridade."
+  type        = string
+  default     = "v1.35.5+k3s1"
+}
+
+variable "vpc_cidr" {
+  description = "CIDR da VPC da plataforma."
+  type        = string
+  default     = "10.90.0.0/16"
+}
+
+variable "public_subnet_cidr" {
+  description = "CIDR da subnet publica (sem NAT: a EC2 sai pela internet com o proprio IP)."
+  type        = string
+  default     = "10.90.1.0/24"
+}
+
+variable "k8s_api_allowed_cidrs" {
+  description = "Origens permitidas na API do k3s (6443). Aberta porque o deploy por push vem dos runners do GitHub, que nao tem IP fixo; o acesso exige certificado de cliente."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}

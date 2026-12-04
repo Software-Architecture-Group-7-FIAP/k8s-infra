@@ -1,0 +1,24 @@
+#!/bin/bash
+# Primeira inicializacao da EC2: instala o k3s (servidor unico) e publica o kubeconfig no SSM.
+# Traefik e metrics-server ficam habilitados (padrao do k3s), como no k3d local.
+set -euo pipefail
+
+curl -sfL https://get.k3s.io | \
+  INSTALL_K3S_VERSION="${k3s_version}" \
+  sh -s - server \
+    --tls-san "${public_ip}" \
+    --write-kubeconfig-mode 0600 \
+    --node-name auto-shop-k3s
+
+until [ -s /etc/rancher/k3s/k3s.yaml ]; do sleep 2; done
+
+# Kubeconfig apontando para o IP publico, guardado como SecureString.
+# Ninguem copia o arquivo a mao: a esteira (OIDC) e quem opera leem do SSM.
+sed "s#https://127.0.0.1:6443#https://${public_ip}:6443#" /etc/rancher/k3s/k3s.yaml > /root/kubeconfig-public.yaml
+aws ssm put-parameter \
+  --region "${region}" \
+  --name "${kubeconfig_parameter}" \
+  --type SecureString \
+  --overwrite \
+  --value "file:///root/kubeconfig-public.yaml"
+rm -f /root/kubeconfig-public.yaml
