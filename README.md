@@ -15,6 +15,7 @@ Plataforma Kubernetes do sistema da oficina mecânica (Tech Challenge SOAT, Fase
 | Security group | 80/443 (Traefik) e 6443 (API do k3s, exige certificado de cliente). **Sem porta 22.** |
 | IAM | Role da EC2 com `AmazonSSMManagedInstanceCore` (shell pelo Session Manager) e permissão para gravar só o próprio kubeconfig no SSM. |
 | Role `auto-shop-github-platform` | Assumida via OIDC pelo workflow `platform` (só da `main` deste repo): liga/desliga só esta EC2 e lê o kubeconfig. O provider OIDC do GitHub já existia na conta e é só referenciado. |
+| Role `auto-shop-github-deploy` | Assumida via OIDC pelo job `deploy` dos 3 serviços, só nos environments `hml`/`prod`. Só lê o kubeconfig. |
 | SSM `/auto-shop/k3s/kubeconfig` | Kubeconfig (SecureString) apontando para o IP público, gravado pela EC2 na primeira inicialização. |
 
 O state fica no bucket `auto-shop-tfstate-035611741563-use1` (chave `k8s-infra/fase4/platform.tfstate`, lock nativo do S3).
