@@ -22,7 +22,7 @@ data "aws_iam_policy_document" "github_platform_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_org}/k8s-infra:ref:refs/heads/main"]
+      values   = ["${var.github_platform_sub_prefix}:ref:refs/heads/main"]
     }
   }
 }

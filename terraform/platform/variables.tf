@@ -46,8 +46,8 @@ variable "k8s_api_allowed_cidrs" {
   default     = ["0.0.0.0/0"]
 }
 
-variable "github_org" {
-  description = "Organizacao do GitHub dona dos repositorios que assumem roles via OIDC."
+variable "github_platform_sub_prefix" {
+  description = "Prefixo do claim sub do token OIDC deste repo. O GitHub usa sujeito imutavel (org@id/repo@id); conferir em GET /repos/{org}/{repo}/actions/oidc/customization/sub."
   type        = string
-  default     = "Software-Architecture-Group-7-FIAP"
+  default     = "repo:Software-Architecture-Group-7-FIAP@279547328/k8s-infra@1431503198"
 }
