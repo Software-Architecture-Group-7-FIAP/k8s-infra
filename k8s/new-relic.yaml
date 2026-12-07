@@ -1,0 +1,61 @@
+# CPU, memoria e estado dos pods no New Relic. Instalado pelo helm-controller do k3s.
+# O Secret new-relic-license e criado na EC2 a partir do SSM (ver README).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: newrelic
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: newrelic-bundle
+  namespace: kube-system
+spec:
+  repo: https://helm-charts.newrelic.com
+  chart: nri-bundle
+  version: 8.0.39
+  targetNamespace: newrelic
+  valuesContent: |-
+    global:
+      cluster: auto-shop
+      lowDataMode: true
+      customSecretName: new-relic-license
+      customSecretLicenseKey: licenseKey
+    newrelic-infrastructure:
+      enabled: true
+      privileged: false
+      controlPlane:
+        enabled: false
+    kube-state-metrics:
+      enabled: true
+      prometheusScrape: false
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: 100m
+          memory: 128Mi
+    # Logs e traces ja saem pelo agente de cada servico.
+    nri-prometheus:
+      enabled: false
+    nri-metadata-injection:
+      enabled: false
+    nri-kube-events:
+      enabled: false
+    newrelic-logging:
+      enabled: false
+    newrelic-pixie:
+      enabled: false
+    nr-ebpf-agent:
+      enabled: false
+    k8s-agents-operator:
+      enabled: false
+    pixie-chart:
+      enabled: false
+    newrelic-infra-operator:
+      enabled: false
+    newrelic-prometheus-agent:
+      enabled: false
+    newrelic-k8s-metrics-adapter:
+      enabled: false

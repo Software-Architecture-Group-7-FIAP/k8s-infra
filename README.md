@@ -13,7 +13,7 @@ Plataforma Kubernetes do sistema da oficina mecânica (Tech Challenge SOAT, Fase
 | k3s `v1.35.5+k3s1` | Servidor único, com Traefik (ingress) e metrics-server (HPA). Mesma versão do cluster local (k3d). |
 | Elastic IP | IP fixo: sobrevive a stop/start e entra no certificado da API (`--tls-san`). |
 | Security group | 80/443 (Traefik) e 6443 (API do k3s, exige certificado de cliente). **Sem porta 22.** |
-| IAM | Role da EC2 com `AmazonSSMManagedInstanceCore` (shell pelo Session Manager) e permissão para gravar só o próprio kubeconfig no SSM. |
+| IAM | Role da EC2 com `AmazonSSMManagedInstanceCore` (shell pelo Session Manager) e permissão para gravar só o próprio kubeconfig e ler a license key do New Relic no SSM. |
 | Role `auto-shop-github-platform` | Assumida via OIDC pelo workflow `platform` (só da `main` deste repo): liga/desliga só esta EC2 e lê o kubeconfig. O provider OIDC do GitHub já existia na conta e é só referenciado. |
 | Role `auto-shop-github-deploy` | Assumida via OIDC pelo job `deploy` dos 3 serviços, só nos environments `hml`/`prod`. Só lê o kubeconfig. |
 | API Gateway `auto-shop-edge` | HTTP API com URL `execute-api` (HTTPS sem domínio), throttling de 10 req/s (burst 20). Encaminha as páginas públicas do billing-service, as APIs dos 3 serviços (lista fixa, sem `/internal`) e o login do cliente na `lambda-auth`. As rotas `/os-service/customer/*` exigem o JWT do cliente (authorizer nativo); o token do admin é validado por cada serviço. Cobrado por requisição. |
@@ -31,6 +31,8 @@ Os repos de serviço leem estes parâmetros no próprio Terraform, sem acessar o
 | `/auto-shop/platform/node-role-name` | Role da EC2: cada serviço anexa a policy dos próprios recursos (DynamoDB, SQS, SNS). Os pods usam essa role pelo IMDS. |
 | `/auto-shop/platform/public-ip` | IP público (ingress) |
 | `/auto-shop/platform/gateway-url` | URL HTTPS da borda (API Gateway), base dos links públicos |
+| `/auto-shop/platform/new-relic-license-key` | Envio de dados ao New Relic (SecureString, gravada à mão) |
+| `/auto-shop/platform/new-relic-user-key` | Terraform do dashboard e dos alertas (SecureString, gravada à mão; a EC2 não lê) |
 
 O state fica no bucket `auto-shop-tfstate-035611741563-use1` (chave `k8s-infra/fase4/platform.tfstate`, lock nativo do S3).
 
@@ -61,6 +63,30 @@ Workflow `platform` (Actions > platform > Run workflow):
 - `up`: liga a EC2 e espera o nó do k3s ficar `Ready` (lendo o kubeconfig do SSM).
 - `down`: desliga a EC2.
 - Agendado todo dia às 02:00 UTC (23h em Brasília) com `down`, para a plataforma não ficar ligada esquecida.
+
+## Observabilidade (New Relic)
+
+Cada serviço envia traces, erros, logs e eventos de negócio pelo próprio agente. Aqui ficam as partes comuns:
+
+- `k8s/new-relic.yaml`: CPU, memória e estado dos pods (`nri-bundle` mínimo, instalado pelo helm-controller do k3s).
+- `terraform/observability`: dashboard "Auto Shop - Saga" (uma página por ambiente) e alertas de falha em mensagem da saga, taxa de erro e latência. Os incidentes aparecem no painel, sem e-mail.
+
+O chart é aplicado uma vez, na EC2 (Session Manager ou Run Command, como root), com o conteúdo de `k8s/new-relic.yaml` em `/tmp/new-relic.yaml`. A chave não é impressa:
+
+```bash
+k3s kubectl apply -f /tmp/new-relic.yaml
+aws ssm get-parameter --region us-east-1 --name /auto-shop/platform/new-relic-license-key   --with-decryption --query Parameter.Value --output text | tr -d '
+' |
+  k3s kubectl -n newrelic create secret generic new-relic-license --from-file=licenseKey=/dev/stdin
+```
+
+Dashboard e alertas, pelo CloudShell:
+
+```bash
+export NEW_RELIC_API_KEY=$(aws ssm get-parameter --name /auto-shop/platform/new-relic-user-key   --with-decryption --query Parameter.Value --output text)
+terraform -chdir=terraform/observability init
+terraform -chdir=terraform/observability apply
+```
 
 ## Custo
 
