@@ -1,5 +1,5 @@
 # Borda HTTPS sem dominio proprio (URL execute-api). O webhook do Mercado Pago exige HTTPS.
-# Por enquanto so as rotas publicas do billing-service; as rotas com JWT entram na 5.6.
+# Rotas publicas do billing-service aqui; login do cliente e APIs em gateway-routes.tf.
 # HTTP API cobra por requisicao: custo zero parado.
 resource "aws_apigatewayv2_api" "edge" {
   name          = "${var.name}-edge"
@@ -15,6 +15,17 @@ resource "aws_apigatewayv2_stage" "default" {
   default_route_settings {
     throttling_burst_limit = 20
     throttling_rate_limit  = 10
+  }
+
+  # Login so com CPF: limite baixo contra varredura.
+  dynamic "route_settings" {
+    for_each = aws_apigatewayv2_route.customer_token
+
+    content {
+      route_key              = route_settings.value.route_key
+      throttling_burst_limit = 5
+      throttling_rate_limit  = 2
+    }
   }
 }
 

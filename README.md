@@ -16,7 +16,7 @@ Plataforma Kubernetes do sistema da oficina mecânica (Tech Challenge SOAT, Fase
 | IAM | Role da EC2 com `AmazonSSMManagedInstanceCore` (shell pelo Session Manager) e permissão para gravar só o próprio kubeconfig no SSM. |
 | Role `auto-shop-github-platform` | Assumida via OIDC pelo workflow `platform` (só da `main` deste repo): liga/desliga só esta EC2 e lê o kubeconfig. O provider OIDC do GitHub já existia na conta e é só referenciado. |
 | Role `auto-shop-github-deploy` | Assumida via OIDC pelo job `deploy` dos 3 serviços, só nos environments `hml`/`prod`. Só lê o kubeconfig. |
-| API Gateway `auto-shop-edge` | HTTP API com URL `execute-api` (HTTPS sem domínio), throttling de 10 req/s (burst 20). Hoje só encaminha `/{hml,prod}/billing-service/public/*` para o ingress; as rotas com JWT entram na 5.6. Cobrado por requisição. |
+| API Gateway `auto-shop-edge` | HTTP API com URL `execute-api` (HTTPS sem domínio), throttling de 10 req/s (burst 20). Encaminha as páginas públicas do billing-service, as APIs dos 3 serviços (lista fixa, sem `/internal`) e o login do cliente na `lambda-auth`. As rotas `/os-service/customer/*` exigem o JWT do cliente (authorizer nativo); o token do admin é validado por cada serviço. Cobrado por requisição. |
 | SSM `/auto-shop/k3s/kubeconfig` | Kubeconfig (SecureString) apontando para o IP público, gravado pela EC2 na primeira inicialização. |
 
 ## Contrato com os serviços (SSM)

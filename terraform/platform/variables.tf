@@ -73,3 +73,9 @@ variable "environments" {
   type        = list(string)
   default     = ["hml", "prod"]
 }
+
+variable "customer_auth_environments" {
+  description = "Ambientes com login do cliente no gateway. O authorizer consulta a lambda-auth ao ser criado: incluir prod so depois de o codigo dela estar publicado la."
+  type        = list(string)
+  default     = ["hml"]
+}
