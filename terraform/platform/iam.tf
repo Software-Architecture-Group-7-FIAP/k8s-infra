@@ -36,6 +36,20 @@ resource "aws_iam_role_policy" "publish_kubeconfig" {
   policy = data.aws_iam_policy_document.publish_kubeconfig.json
 }
 
+# License key do New Relic (gravada a mao no SSM): lida pelos 3 servicos e pelo chart k8s/new-relic.yaml.
+data "aws_iam_policy_document" "read_new_relic_key" {
+  statement {
+    actions   = ["ssm:GetParameter"]
+    resources = ["arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/${var.name}/platform/new-relic-license-key"]
+  }
+}
+
+resource "aws_iam_role_policy" "read_new_relic_key" {
+  name   = "read-new-relic-key"
+  role   = aws_iam_role.k3s_node.id
+  policy = data.aws_iam_policy_document.read_new_relic_key.json
+}
+
 resource "aws_iam_instance_profile" "k3s_node" {
   name = "${var.name}-k3s-node"
   role = aws_iam_role.k3s_node.name
