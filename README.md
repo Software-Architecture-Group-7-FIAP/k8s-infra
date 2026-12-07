@@ -98,15 +98,16 @@ O chart é aplicado uma vez, na EC2 (Session Manager ou Run Command, como root),
 
 ```bash
 k3s kubectl apply -f /tmp/new-relic.yaml
-aws ssm get-parameter --region us-east-1 --name /auto-shop/platform/new-relic-license-key \n  --with-decryption --query Parameter.Value --output text | tr -d '
-' |
+aws ssm get-parameter --region us-east-1 --name /auto-shop/platform/new-relic-license-key \
+  --with-decryption --query Parameter.Value --output text | tr -d '\n' |
   k3s kubectl -n newrelic create secret generic new-relic-license --from-file=licenseKey=/dev/stdin
 ```
 
 Dashboard e alertas, pelo CloudShell:
 
 ```bash
-export NEW_RELIC_API_KEY=$(aws ssm get-parameter --name /auto-shop/platform/new-relic-user-key \n  --with-decryption --query Parameter.Value --output text)
+export NEW_RELIC_API_KEY=$(aws ssm get-parameter --name /auto-shop/platform/new-relic-user-key \
+  --with-decryption --query Parameter.Value --output text)
 terraform -chdir=terraform/observability init
 terraform -chdir=terraform/observability apply
 ```
