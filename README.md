@@ -1,8 +1,31 @@
 # k8s-infra
 
-Plataforma Kubernetes do sistema da oficina mecânica (Tech Challenge SOAT, Fase 4): **um nó k3s numa EC2**, provisionado com Terraform.
+Plataforma Kubernetes do sistema da oficina mecânica (Tech Challenge SOAT, Fase 4): **um nó k3s numa EC2**, provisionado com Terraform. Visão geral do sistema: [arquitetura da Fase 4](https://github.com/Software-Architecture-Group-7-FIAP/.github/blob/main/docs/arquitetura.md).
 
 > A versão da Fase 3 (EKS, VPC com NAT, módulos e esteira próprios) está preservada na tag [`fase-3`](../../tree/fase-3). Na Fase 4 o repositório foi reescrito para caber nos créditos da AWS (ver "Custo").
+
+```mermaid
+flowchart LR
+    net([Internet]) -- HTTPS --> gw[API Gateway]
+    gw --> lam[lambda-auth]
+    gw & lam -- HTTP --> traefik
+    gh[GitHub Actions] -- "deploy (6443)" --> ec2
+    subgraph vpc[VPC]
+        subgraph ec2["EC2 com k3s"]
+            traefik[Traefik] --> apps
+            subgraph apps["Namespaces auto-shop-hml e auto-shop-prod"]
+                os[os-service]
+                bill[billing-service]
+                exec[execution-service]
+            end
+        end
+        subgraph priv[Subnets privadas]
+            aurora[(Aurora)]
+        end
+    end
+    os --> aurora
+    ec2 --> ext[DynamoDB, SQS, SNS, SSM<br/>e New Relic]
+```
 
 ## O que é criado
 
@@ -34,7 +57,7 @@ Os repos de serviço leem estes parâmetros no próprio Terraform, sem acessar o
 | `/auto-shop/platform/new-relic-license-key` | Envio de dados ao New Relic (SecureString, gravada à mão) |
 | `/auto-shop/platform/new-relic-user-key` | Terraform do dashboard e dos alertas (SecureString, gravada à mão; a EC2 não lê) |
 
-O state fica no bucket `auto-shop-tfstate-035611741563-use1` (chave `k8s-infra/fase4/platform.tfstate`, lock nativo do S3).
+O state fica no bucket `auto-shop-tfstate-035611741563-use1`, com lock nativo do S3: `k8s-infra/fase4/platform.tfstate` para a plataforma e `k8s-infra/fase4/observability.tfstate` para o dashboard e os alertas.
 
 ## Uso
 
@@ -75,15 +98,16 @@ O chart é aplicado uma vez, na EC2 (Session Manager ou Run Command, como root),
 
 ```bash
 k3s kubectl apply -f /tmp/new-relic.yaml
-aws ssm get-parameter --region us-east-1 --name /auto-shop/platform/new-relic-license-key   --with-decryption --query Parameter.Value --output text | tr -d '
-' |
+aws ssm get-parameter --region us-east-1 --name /auto-shop/platform/new-relic-license-key \
+  --with-decryption --query Parameter.Value --output text | tr -d '\n' |
   k3s kubectl -n newrelic create secret generic new-relic-license --from-file=licenseKey=/dev/stdin
 ```
 
 Dashboard e alertas, pelo CloudShell:
 
 ```bash
-export NEW_RELIC_API_KEY=$(aws ssm get-parameter --name /auto-shop/platform/new-relic-user-key   --with-decryption --query Parameter.Value --output text)
+export NEW_RELIC_API_KEY=$(aws ssm get-parameter --name /auto-shop/platform/new-relic-user-key \
+  --with-decryption --query Parameter.Value --output text)
 terraform -chdir=terraform/observability init
 terraform -chdir=terraform/observability apply
 ```
