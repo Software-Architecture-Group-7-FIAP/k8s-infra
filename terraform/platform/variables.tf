@@ -67,3 +67,9 @@ variable "private_subnet_cidrs" {
   type        = list(string)
   default     = ["10.90.11.0/24", "10.90.12.0/24"]
 }
+
+variable "environments" {
+  description = "Ambientes expostos na borda (prefixo do ingress: /<ambiente>/<servico>)."
+  type        = list(string)
+  default     = ["hml", "prod"]
+}

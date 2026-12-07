@@ -22,3 +22,8 @@ output "github_deploy_role_arn" {
   description = "Role assumida pelo job deploy dos servicos (le o kubeconfig)."
   value       = aws_iam_role.github_deploy.arn
 }
+
+output "gateway_url" {
+  description = "URL HTTPS da borda (API Gateway HTTP API)."
+  value       = aws_apigatewayv2_api.edge.api_endpoint
+}

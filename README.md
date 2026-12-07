@@ -16,6 +16,7 @@ Plataforma Kubernetes do sistema da oficina mecânica (Tech Challenge SOAT, Fase
 | IAM | Role da EC2 com `AmazonSSMManagedInstanceCore` (shell pelo Session Manager) e permissão para gravar só o próprio kubeconfig no SSM. |
 | Role `auto-shop-github-platform` | Assumida via OIDC pelo workflow `platform` (só da `main` deste repo): liga/desliga só esta EC2 e lê o kubeconfig. O provider OIDC do GitHub já existia na conta e é só referenciado. |
 | Role `auto-shop-github-deploy` | Assumida via OIDC pelo job `deploy` dos 3 serviços, só nos environments `hml`/`prod`. Só lê o kubeconfig. |
+| API Gateway `auto-shop-edge` | HTTP API com URL `execute-api` (HTTPS sem domínio), throttling de 10 req/s (burst 20). Hoje só encaminha `/{hml,prod}/billing-service/public/*` para o ingress; as rotas com JWT entram na 5.6. Cobrado por requisição. |
 | SSM `/auto-shop/k3s/kubeconfig` | Kubeconfig (SecureString) apontando para o IP público, gravado pela EC2 na primeira inicialização. |
 
 ## Contrato com os serviços (SSM)
@@ -29,6 +30,7 @@ Os repos de serviço leem estes parâmetros no próprio Terraform, sem acessar o
 | `/auto-shop/platform/node-security-group-id` | Origem liberada no SG do banco |
 | `/auto-shop/platform/node-role-name` | Role da EC2: cada serviço anexa a policy dos próprios recursos (DynamoDB, SQS, SNS). Os pods usam essa role pelo IMDS. |
 | `/auto-shop/platform/public-ip` | IP público (ingress) |
+| `/auto-shop/platform/gateway-url` | URL HTTPS da borda (API Gateway), base dos links públicos |
 
 O state fica no bucket `auto-shop-tfstate-035611741563-use1` (chave `k8s-infra/fase4/platform.tfstate`, lock nativo do S3).
 

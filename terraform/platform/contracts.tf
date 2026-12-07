@@ -7,6 +7,7 @@ locals {
     "node-security-group-id" = aws_security_group.k3s.id
     "node-role-name"         = aws_iam_role.k3s_node.name
     "public-ip"              = aws_eip.k3s.public_ip
+    "gateway-url"            = aws_apigatewayv2_api.edge.api_endpoint
   }
 }
 
