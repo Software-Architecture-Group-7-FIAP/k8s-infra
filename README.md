@@ -8,23 +8,23 @@ Plataforma Kubernetes do sistema da oficina mecânica (Tech Challenge SOAT, Fase
 flowchart LR
     net([Internet]) -- HTTPS --> gw[API Gateway]
     gw --> lam[lambda-auth]
-    gw -- HTTP --> traefik
-    lam -- HTTP --> traefik
-    gh[GitHub Actions] -- "kubectl (6443)" --> api
+    gw & lam -- HTTP --> traefik
+    gh[GitHub Actions] -- "deploy (6443)" --> ec2
     subgraph vpc[VPC]
         subgraph ec2["EC2 com k3s"]
-            api[API do k3s]
-            traefik[Traefik] --> hml[auto-shop-hml<br/>3 serviços]
-            traefik --> prod[auto-shop-prod<br/>3 serviços]
-            nri[newrelic<br/>métricas dos pods]
+            traefik[Traefik] --> apps
+            subgraph apps["Namespaces auto-shop-hml e auto-shop-prod"]
+                os[os-service]
+                bill[billing-service]
+                exec[execution-service]
+            end
         end
         subgraph priv[Subnets privadas]
-            aurora[(Aurora do os-service)]
+            aurora[(Aurora)]
         end
     end
-    hml & prod --> aurora
-    hml & prod --> aws[DynamoDB, SQS, SNS e SSM]
-    hml & prod & nri --> nr[New Relic]
+    os --> aurora
+    ec2 --> ext[DynamoDB, SQS, SNS, SSM<br/>e New Relic]
 ```
 
 ## O que é criado
