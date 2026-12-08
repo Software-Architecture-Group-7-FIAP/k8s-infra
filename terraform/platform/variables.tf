@@ -85,3 +85,18 @@ variable "domain" {
   type        = string
   default     = "oficina-workshop.com.br"
 }
+
+variable "github_edge_sub_prefixes" {
+  description = "Prefixos do claim sub (formato imutavel) dos outros repos com Terraform."
+  type        = list(string)
+  default = [
+    "repo:Software-Architecture-Group-7-FIAP@279547328/lambda-auth@1418895421",
+    "repo:Software-Architecture-Group-7-FIAP@279547328/frontend@1487802326",
+  ]
+}
+
+variable "state_bucket" {
+  description = "Bucket do state do Terraform, criado na Fase 3."
+  type        = string
+  default     = "auto-shop-tfstate-035611741563-use1"
+}
