@@ -39,7 +39,7 @@ flowchart LR
 | IAM | Role da EC2 com `AmazonSSMManagedInstanceCore` (shell pelo Session Manager) e permissão para gravar só o próprio kubeconfig e ler a license key do New Relic no SSM. |
 | Role `auto-shop-github-platform` | Assumida via OIDC pelo workflow `platform` (só da `main` deste repo): liga/desliga só esta EC2 e lê o kubeconfig. O provider OIDC do GitHub já existia na conta e é só referenciado. |
 | Role `auto-shop-github-deploy` | Assumida via OIDC pelo job `deploy` dos 3 serviços, só nos environments `hml`/`prod`. Só lê o kubeconfig. |
-| API Gateway `auto-shop-edge` | HTTP API com URL `execute-api` (HTTPS sem domínio), throttling de 10 req/s (burst 20). Encaminha as páginas públicas do billing-service, as APIs dos 3 serviços (lista fixa, sem `/internal`) e o login do cliente na `lambda-auth`. As rotas `/os-service/customer/*` exigem o JWT do cliente (authorizer nativo); o token do admin é validado por cada serviço. Cobrado por requisição. |
+| API Gateway `auto-shop-edge` | HTTP API em `https://api.oficina-workshop.com.br/{hml,prod}` (`terraform/platform/domain.tf`; a URL `execute-api` continua ativa), throttling de 10 req/s (burst 20). Encaminha as páginas públicas do billing-service, as APIs dos 3 serviços (lista fixa, sem `/internal`) e o login do cliente na `lambda-auth`. As rotas `/os-service/customer/*` exigem o JWT do cliente (authorizer nativo); o token do admin é validado por cada serviço. Cobrado por requisição. |
 | SSM `/auto-shop/k3s/kubeconfig` | Kubeconfig (SecureString) apontando para o IP público, gravado pela EC2 na primeira inicialização. |
 
 ## Contrato com os serviços (SSM)
@@ -54,6 +54,7 @@ Os repos de serviço leem estes parâmetros no próprio Terraform, sem acessar o
 | `/auto-shop/platform/node-role-name` | Role da EC2: cada serviço anexa a policy dos próprios recursos (DynamoDB, SQS, SNS). Os pods usam essa role pelo IMDS. |
 | `/auto-shop/platform/public-ip` | IP público (ingress) |
 | `/auto-shop/platform/gateway-url` | URL HTTPS da borda (API Gateway), base dos links públicos |
+| `/auto-shop/platform/certificate-arn` | Certificado ACM de `api.`, `app-hml.` e `app.`, usado pelo CloudFront do `frontend` |
 | `/auto-shop/platform/new-relic-license-key` | Envio de dados ao New Relic (SecureString, gravada à mão) |
 | `/auto-shop/platform/new-relic-user-key` | Terraform do dashboard e dos alertas (SecureString, gravada à mão; a EC2 não lê) |
 
