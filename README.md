@@ -39,6 +39,8 @@ flowchart LR
 | IAM | Role da EC2 com `AmazonSSMManagedInstanceCore` (shell pelo Session Manager) e permissão para gravar só o próprio kubeconfig e ler a license key do New Relic no SSM. |
 | Role `auto-shop-github-platform` | Assumida via OIDC pelo workflow `platform` (só da `main` deste repo): liga/desliga só esta EC2 e lê o kubeconfig. O provider OIDC do GitHub já existia na conta e é só referenciado. |
 | Role `auto-shop-github-deploy` | Assumida via OIDC pelo job `deploy` dos 3 serviços, só nos environments `hml`/`prod`. Só lê o kubeconfig. |
+| Roles `auto-shop-github-terraform-plan` e `-apply` | Pipeline de Terraform dos 6 repositórios, via OIDC. A `plan` só lê a conta e grava o plano e o lock no bucket do state. A `apply` é administradora e só aceita jobs do environment `infra`, que exige aprovação. |
+| SES | Identidade do domínio `oficina-workshop.com.br`, remetente dos e-mails do `os-service`. Os 3 CNAMEs do DKIM ficam no Registro.br (output `dkim_records`). |
 | API Gateway `auto-shop-edge` | HTTP API em `https://api.oficina-workshop.com.br/{hml,prod}` (`terraform/platform/domain.tf`; a URL `execute-api` continua ativa), throttling de 10 req/s (burst 20). Encaminha as páginas públicas do billing-service, as APIs dos 3 serviços (lista fixa, sem `/internal`) e o login do cliente na `lambda-auth`. As rotas `/os-service/customer/*` exigem o JWT do cliente (authorizer nativo); o token do admin é validado por cada serviço. Cobrado por requisição. |
 | SSM `/auto-shop/k3s/kubeconfig` | Kubeconfig (SecureString) apontando para o IP público, gravado pela EC2 na primeira inicialização. |
 
@@ -62,11 +64,12 @@ O state fica no bucket `auto-shop-tfstate-035611741563-use1`, com lock nativo do
 
 ## Uso
 
-Pré-requisitos: Terraform >= 1.10 e credenciais da AWS (o primeiro `apply` foi feito pelo CloudShell).
+`terraform/platform` é aplicado pela pipeline: o merge em `main` que muda o Terraform roda o `plan`, espera aprovação no environment `infra` e aplica exatamente aquele plano. Todo PR roda `fmt` e `validate`, sem credencial da AWS.
+
+Só a primeira criação, numa conta vazia, é manual (CloudShell), porque as roles da pipeline nascem dela:
 
 ```bash
 terraform -chdir=terraform/platform init
-terraform -chdir=terraform/platform plan
 terraform -chdir=terraform/platform apply
 ```
 
