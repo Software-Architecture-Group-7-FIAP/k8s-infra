@@ -1,0 +1,46 @@
+name: terraform
+
+# PR: so valida, sem acesso a AWS. Merge na main: plan, aprovacao e apply da plataforma.
+# observability fica fora do apply: usa uma chave de usuario do New Relic, aplicada a mao.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ["terraform/platform/**", ".github/workflows/terraform.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: terraform validate
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.15.8"
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive terraform
+      - name: Validate each stack
+        env:
+          NEW_RELIC_API_KEY: validate-only # o provider exige um valor; validate nao chama a API
+        run: |
+          for stack in terraform/*/; do
+            terraform -chdir="$stack" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="$stack" validate -no-color
+          done
+
+  platform:
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      id-token: write
+    uses: Software-Architecture-Group-7-FIAP/.github/.github/workflows/terraform-apply.yml@main
+    with:
+      directory: terraform/platform
