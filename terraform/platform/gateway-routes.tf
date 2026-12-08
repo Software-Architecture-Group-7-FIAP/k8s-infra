@@ -86,7 +86,8 @@ resource "aws_apigatewayv2_route" "well_known" {
   target    = "integrations/${each.value.id}"
 }
 
-# Ao criar o authorizer, o gateway busca <issuer>/.well-known/openid-configuration nesta mesma API.
+# Ao criar ou mudar o authorizer, o gateway busca <issuer>/.well-known/openid-configuration nesta
+# mesma API: a lambda-auth ja precisa publicar o mesmo issuer.
 # Se a rota ainda nao tiver propagado, a criacao falha: repetir o apply.
 resource "aws_apigatewayv2_authorizer" "customer" {
   for_each = toset(var.customer_auth_environments)
@@ -97,11 +98,12 @@ resource "aws_apigatewayv2_authorizer" "customer" {
   identity_sources = ["$request.header.Authorization"]
 
   jwt_configuration {
-    issuer   = "${aws_apigatewayv2_api.edge.api_endpoint}/${each.key}"
+    issuer   = "${local.api_url}/${each.key}"
     audience = ["auto-shop-api"]
   }
 
   depends_on = [
+    aws_apigatewayv2_api_mapping.api,
     aws_apigatewayv2_route.well_known,
     aws_apigatewayv2_stage.default,
     aws_lambda_permission.gateway,

@@ -1,4 +1,4 @@
-# Borda HTTPS sem dominio proprio (URL execute-api). O webhook do Mercado Pago exige HTTPS.
+# Borda HTTPS no dominio proprio (domain.tf). A URL execute-api segue ativa para links ja emitidos.
 # Rotas publicas do billing-service aqui; login do cliente e APIs em gateway-routes.tf.
 # HTTP API cobra por requisicao: custo zero parado.
 resource "aws_apigatewayv2_api" "edge" {
