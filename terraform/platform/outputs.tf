@@ -24,6 +24,6 @@ output "github_deploy_role_arn" {
 }
 
 output "gateway_url" {
-  description = "URL HTTPS da borda (API Gateway HTTP API)."
-  value       = aws_apigatewayv2_api.edge.api_endpoint
+  description = "URL HTTPS da borda (API Gateway no dominio proprio)."
+  value       = local.api_url
 }

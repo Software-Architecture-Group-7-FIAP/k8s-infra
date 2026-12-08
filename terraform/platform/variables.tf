@@ -79,3 +79,9 @@ variable "customer_auth_environments" {
   type        = list(string)
   default     = ["hml"]
 }
+
+variable "domain" {
+  description = "Dominio registrado no Registro.br."
+  type        = string
+  default     = "oficina-workshop.com.br"
+}
