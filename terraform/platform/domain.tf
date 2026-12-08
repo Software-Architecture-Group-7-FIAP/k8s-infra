@@ -48,3 +48,17 @@ output "api_cname_target" {
   description = "Destino do CNAME de api., no Registro.br."
   value       = aws_apigatewayv2_domain_name.api.domain_name_configuration[0].target_domain_name
 }
+
+# Remetente dos e-mails ao cliente (Lambda do os-service). Conta no sandbox do SES: so entrega a
+# enderecos verificados, entao os clientes ficticios de hml nao geram e-mail para estranhos.
+resource "aws_sesv2_email_identity" "domain" {
+  email_identity = var.domain
+}
+
+output "dkim_records" {
+  description = "CNAMEs do DKIM, para o Registro.br."
+  value = [
+    for token in aws_sesv2_email_identity.domain.dkim_signing_attributes[0].tokens :
+    "${token}._domainkey.${var.domain} -> ${token}.dkim.amazonses.com"
+  ]
+}
